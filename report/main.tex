@@ -1,0 +1,89 @@
+% CS231 final report.
+% Build:  latexmk -pdf main.tex   (or run pdflatex main.tex three times)
+% Needs MiKTeX/TeX Live with vntex. On Overleaf: upload this folder, compiler = pdfLaTeX.
+% Each chapter lives in chapters/, figures in figures/. Edit the chapter file, then rebuild main.pdf.
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb,bm}
+\usepackage[a4paper,left=3cm,right=2cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{graphicx,float,array,tabularx,multirow,makecell}
+\usepackage{enumitem,setspace,indentfirst,microtype}
+\usepackage[table]{xcolor}
+\usepackage{caption,titlesec,tocloft,listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit}
+\usepackage[hidelinks,unicode]{hyperref}
+\graphicspath{{figures/}}
+
+\setstretch{1.3}
+\setlength{\parindent}{1cm}
+\setlength{\parskip}{4pt}
+\setlist{itemsep=3pt,topsep=3pt,parsep=2pt}
+\emergencystretch=2em
+\definecolor{uitblue}{HTML}{0070C0}
+
+% Chapter = section with roman numbering; sections are 1.1, 1.1.1
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\arabic{section}.\arabic{subsection}}
+\renewcommand{\thesubsubsection}{\arabic{section}.\arabic{subsection}.\arabic{subsubsection}}
+\titleformat{\section}{\centering\bfseries\large}{CHƯƠNG \thesection.}{0.8em}{}
+\titleformat{\subsection}{\bfseries\normalsize}{\thesubsection.}{0.8em}{}
+\titleformat{\subsubsection}{\bfseries\normalsize}{\thesubsubsection}{0.8em}{}
+\newcommand{\chapterpage}[1]{\clearpage\section{#1}}
+\newcommand{\backpage}[1]{\clearpage\section*{#1}\addcontentsline{toc}{section}{#1}}
+
+\addto\captionsvietnamese{\renewcommand{\contentsname}{Mục lục}\renewcommand{\figurename}{Hình}\renewcommand{\tablename}{Bảng}}
+\renewcommand{\cfttoctitlefont}{\hfill\bfseries\large}
+\renewcommand{\cftaftertoctitle}{\hfill\mbox{}}
+\renewcommand{\cftsubsecaftersnum}{.}
+\renewcommand{\cftsecfont}{\normalfont}
+\renewcommand{\cftsecpagefont}{\normalfont}
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftsecpresnum}{CHƯƠNG }
+\renewcommand{\cftsecaftersnum}{.}
+\setlength{\cftsecnumwidth}{7.6em}
+\setlength{\cftsubsecindent}{1.2em}\setlength{\cftsubsecnumwidth}{2.4em}
+\setlength{\cftsubsubsecindent}{2.6em}\setlength{\cftsubsubsecnumwidth}{3em}
+\setlength{\cftbeforesecskip}{4pt}
+
+\numberwithin{equation}{section}\numberwithin{figure}{section}\numberwithin{table}{section}
+\captionsetup{font=normalsize,labelsep=colon,justification=centering}
+\captionsetup[table]{position=top,skip=6pt}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\tabstyle}{\small\setlength{\tabcolsep}{4pt}\setstretch{1.15}\renewcommand{\arraystretch}{1.25}}
+\newcommand{\code}[1]{{\small\texttt{\detokenize{#1}}}}
+\newcommand{\hd}[1]{\textbf{#1}}
+
+\renewcommand{\lstlistingname}{Đoạn mã}
+\lstset{language=Python,basicstyle=\ttfamily\footnotesize\setstretch{1.0},frame=single,breaklines=true,
+  columns=fullflexible,keepspaces=true,showstringspaces=false,keywordstyle=\color{uitblue},
+  commentstyle=\color{gray},stringstyle=\color{teal!70!black},captionpos=t,aboveskip=8pt,belowskip=8pt}
+\AtBeginDocument{\numberwithin{lstlisting}{section}}
+
+\tikzset{box/.style={draw,rounded corners=3pt,align=center,font=\footnotesize,minimum height=1.05cm,inner sep=4pt},
+  io/.style={box,fill=orange!12},frozen/.style={box,fill=gray!18},train/.style={box,fill=uitblue!12},
+  outb/.style={box,fill=green!14},arr/.style={-{Stealth[length=2.2mm]},semithick}}
+
+\hypersetup{pdftitle={Personalized Object Detection - Báo cáo đồ án CS231},pdfauthor={Nguyễn Trọng Nghĩa, Văn Đức Tân}}
+
+\begin{document}
+\input{chapters/00-cover}
+\pagenumbering{gobble}
+\begingroup\setstretch{1.15}\tableofcontents\endgroup
+\clearpage
+\pagenumbering{arabic}
+\input{chapters/01-members}
+\input{chapters/02-motivation}
+\input{chapters/03-problem}
+\input{chapters/04-method}
+\input{chapters/05-experiments}
+\input{chapters/06-evaluation}
+\input{chapters/07-ai-declaration}
+\input{chapters/08-references}
+\end{document}

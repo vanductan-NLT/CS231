@@ -1,0 +1,34 @@
+\chapterpage{THÔNG TIN CÁC THÀNH VIÊN VÀ ĐÁNH GIÁ MỨC ĐỘ HOÀN THÀNH}
+
+\subsection{Thông tin các thành viên}
+Đồ án do nhóm hai thành viên thực hiện. Bảng~\ref{tab:members} ghi thông tin và hạng mục phụ trách chính của từng người.
+
+\begin{table}[H]\centering\caption{Thông tin các thành viên trong nhóm}\label{tab:members}\tabstyle
+\begin{tabularx}{\textwidth}{|C{1cm}|L{4.6cm}|C{2.4cm}|Y|}\hline
+\hd{STT} & \hd{Họ và tên} & \hd{MSSV} & \hd{Hạng mục phụ trách chính}\\\hline
+1 & \textbf{Nguyễn Trọng Nghĩa} & 24521148 & Mô hình ViT-B/16 và slide thuyết trình\\\hline
+2 & \textbf{Văn Đức Tân} & 24521586 & Mô hình ResNet50, ứng dụng demo và báo cáo\\\hline
+\end{tabularx}\end{table}
+
+\subsection{Phân công công việc và mức độ hoàn thành của từng thành viên}
+Hai thành viên mỗi người phụ trách một encoder. Dữ liệu, bộ sinh ứng viên, đầu so khớp và cách đánh giá được dùng chung, nhờ vậy hai mô hình so sánh được trực tiếp với nhau. Bảng~\ref{tab:work} liệt kê phần việc cụ thể.
+
+\begin{table}[H]\centering\caption{Phân công công việc và đánh giá mức độ hoàn thành}\label{tab:work}\tabstyle
+\begin{tabularx}{\textwidth}{|C{0.9cm}|L{3.4cm}|Y|C{1.7cm}|C{1.9cm}|}\hline
+\hd{STT} & \hd{Họ và tên (MSSV)} & \hd{Nội dung công việc chi tiết} & \hd{Tỷ lệ đóng góp} & \hd{Mức độ hoàn thành}\\\hline
+1 & \textbf{Nguyễn Trọng Nghĩa} (24521148) & Tìm hiểu Vision Transformer; huấn luyện và đánh giá nhánh \textbf{ViT-B/16} trên PODS và PerSeg; thiết kế \textbf{slide thuyết trình}. & \textbf{50\%} & \textbf{100\%}\\\hline
+2 & \textbf{Văn Đức Tân} (24521586) & Tìm hiểu ResNet; huấn luyện và đánh giá nhánh \textbf{ResNet50} trên PODS và PerSeg; xây dựng \textbf{ứng dụng demo} Gradio; tổng hợp \textbf{báo cáo}. & \textbf{50\%} & \textbf{100\%}\\\hline
+\end{tabularx}\end{table}
+
+\subsection{Mức độ hoàn thành so với mục tiêu của đồ án}
+Đồ án đặt ra năm mục tiêu (Mục~\ref{sec:goals}). Bảng~\ref{tab:goals} đối chiếu từng mục tiêu với sản phẩm đã có.
+
+\begin{table}[H]\centering\caption{Đối chiếu mục tiêu của đồ án với sản phẩm đã hoàn thành}\label{tab:goals}\tabstyle
+\begin{tabularx}{\textwidth}{|C{0.9cm}|L{4.4cm}|Y|C{2.2cm}|C{2cm}|}\hline
+\hd{STT} & \hd{Mục tiêu} & \hd{Sản phẩm / kết quả} & \hd{Trình bày tại} & \hd{Mức độ}\\\hline
+1 & Phát biểu bài toán và chọn hướng tiếp cận & Phát biểu hình thức; quy trình sinh ứng viên rồi so khớp & Chương III, IV & Hoàn thành\\\hline
+2 & Huấn luyện hai bộ so khớp ResNet50 và ViT-B/16 & Hai notebook huấn luyện và hai checkpoint tốt nhất & Mục 5.3, 5.4 & Hoàn thành\\\hline
+3 & Đánh giá trên PODS theo bốn điều kiện chụp & mAP@50:95 ở điều kiện cùng phân phối: 65.01\% (ResNet50), 76.35\% (ViT-B/16); phân tích sụt giảm ở ba điều kiện khó & Mục 5.4 & Hoàn thành\\\hline
+4 & Kiểm tra khả năng chuyển sang vật thể lạ & Thử nghiệm trên 20 đối tượng PerSeg giữ riêng và trên ảnh ghép & Mục 5.5 & Hoàn thành\\\hline
+5 & Xây dựng ứng dụng minh họa & Giao diện Gradio nhận ảnh tham chiếu và ảnh cảnh & Mục 5.6 & Hoàn thành\\\hline
+\end{tabularx}\end{table}

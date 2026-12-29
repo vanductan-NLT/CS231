@@ -1,0 +1,161 @@
+\chapterpage{PHƯƠNG PHÁP GIẢI QUYẾT}
+
+\subsection{Các công trình liên quan và điểm khác biệt của đề tài}
+\subsubsection{Các hướng tiếp cận hiện có}
+\begin{itemize}
+\item \textbf{Phát hiện với ít mẫu.} Fan và cộng sự \cite{fan} đưa ảnh mẫu vào mạng đề xuất vùng bằng cơ chế chú ý, rồi so khớp nhiều mức quan hệ giữa ảnh mẫu và vùng ứng viên. Mục tiêu của hướng này là \emph{lớp} mới, không phải một cá thể.
+\item \textbf{Phát hiện từ vựng mở.} OWL-ViT \cite{owlvit} dùng embedding của văn bản hoặc của một mảnh ảnh làm truy vấn, nhờ vậy có thể phát hiện theo ảnh mẫu.
+\item \textbf{Cá nhân hóa mô hình phân đoạn.} PerSAM \cite{persam} dùng một ảnh và một mask để hướng SAM \cite{sam} phân đoạn đúng vật. Bài báo này cũng công bố bộ dữ liệu PerSeg.
+\item \textbf{Học biểu diễn cá nhân hóa.} Sundaram và cộng sự \cite{pods} sinh thêm ảnh của một vật từ vài ảnh thật rồi tinh chỉnh đối sánh mô hình tiền huấn luyện. Bộ dữ liệu PODS được giới thiệu trong công trình này.
+\item \textbf{Mạng Siamese.} Hai nhánh dùng chung trọng số ánh xạ hai ảnh vào cùng không gian để so sánh \cite{bromley,chopra}. Đây là nền tảng trực tiếp cho bộ so khớp của đồ án.
+\end{itemize}
+
+\subsubsection{Hướng giải quyết và điểm khác biệt của đề tài}
+Nhóm chọn quy trình \textbf{sinh ứng viên rồi so khớp}. YOLOv8 \cite{yolov8} đã học trên COCO được giữ nguyên để tìm các vùng có vật. Phần cần học chỉ là bộ so khớp cặp ảnh. Cách này không cần nhiều dữ liệu, chạy được trên Colab và cho phép thay encoder mà không đổi các phần còn lại. Bảng~\ref{tab:related} so sánh ngắn gọn các hướng.
+
+\begin{table}[H]\centering\caption{So sánh hướng tiếp cận của đề tài với các công trình liên quan}\label{tab:related}\tabstyle
+\begin{tabularx}{\textwidth}{|L{3.3cm}|L{2.9cm}|Y|L{3.4cm}|}\hline
+\hd{Công trình} & \hd{Truy vấn bằng} & \hd{Ý tưởng chính} & \hd{Đầu ra}\\\hline
+Fan và cộng sự \cite{fan} & Vài ảnh mẫu của lớp mới & Đề xuất vùng có chú ý theo ảnh mẫu & Hộp bao mức lớp\\\hline
+OWL-ViT \cite{owlvit} & Văn bản hoặc mảnh ảnh & ViT học đối sánh ảnh--văn bản, gắn đầu phát hiện & Hộp bao mức lớp hoặc theo ảnh mẫu\\\hline
+PerSAM \cite{persam} & Một ảnh và mask & Dẫn hướng SAM bằng bản đồ tương đồng & Mask của cá thể\\\hline
+PODS \cite{pods} & Vài ảnh thật của vật & Sinh ảnh rồi tinh chỉnh đối sánh cho từng vật & Biểu diễn cá nhân hóa\\\hline
+\textbf{Đồ án} & Một ảnh và mask & YOLOv8 cố định sinh ứng viên; học bộ so khớp cặp, so sánh ResNet50 và ViT-B/16 & Hộp bao của cá thể\\\hline
+\end{tabularx}\end{table}
+
+\subsection{Quy trình tổng quát}\label{sec:pipeline}
+Hình~\ref{fig:pipeline} mô tả quy trình suy luận, gồm bốn bước.
+
+\begin{figure}[H]\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=0.8cm and 0.65cm]
+\node[io,text width=2.2cm] (q) {Ảnh truy vấn\\$I_q$};
+\node[frozen,text width=2.5cm,right=of q] (y) {\textbf{YOLOv8l}\\(cố định)\\sinh ứng viên};
+\node[io,text width=2.4cm,right=of y] (c) {Cắt $N$ vùng\\$224\times224$};
+\node[train,text width=2.6cm,right=of c] (e1) {\textbf{Encoder}\\ResNet50 /\\ViT-B/16};
+\node[io,text width=2.4cm,below=1.1cm of c] (r) {Vật tham chiếu\\nền trắng\\$224\times224$};
+\node[train,text width=2.6cm,below=1.1cm of e1] (e2) {\textbf{Encoder}\\ResNet50 /\\ViT-B/16};
+\node[train,text width=2.7cm,right=0.9cm of $(e1.east)!0.5!(e2.east)$] (h) {\textbf{Đầu so khớp}\\$[\,|a-b|;\ a\odot b\,]$\\MLP + Sigmoid};
+\node[outb,text width=2.5cm,right=of h] (o) {NMS $0.45$\\ngưỡng $0.5$\\$\{(b_k,p_k)\}$};
+\draw[arr](q)--(y);\draw[arr](y)--(c);\draw[arr](c)--(e1);\draw[arr](r)--(e2);
+\draw[arr](e1.east)--node[above,sloped,font=\scriptsize]{$b$}(h);\draw[arr](e2.east)--node[below,sloped,font=\scriptsize]{$a$}(h);\draw[arr](h)--(o);
+\draw[dashed,thick,uitblue](e1)--node[right,font=\scriptsize]{chung trọng số}(e2);
+\end{tikzpicture}}
+\caption{Quy trình phát hiện đối tượng cá nhân hóa. Khối xám được giữ cố định, khối xanh được huấn luyện}\label{fig:pipeline}\end{figure}
+
+\begin{enumerate}
+\item \textbf{Sinh ứng viên.} YOLOv8l với trọng số COCO chạy ở kích thước 960, ngưỡng điểm rất thấp 0.03, NMS không phân biệt lớp với IoU 0.60 và giữ tối đa 30 hộp. Ngưỡng thấp giúp giữ được cả vật mà YOLO không chắc lớp. Nhãn lớp của YOLO không được dùng.
+\item \textbf{Chuẩn bị ảnh.} Mỗi hộp được cắt trực tiếp từ ảnh RGB. Vật tham chiếu được cắt theo mask và đặt trên nền trắng. Mọi ảnh được đệm trắng để giữ tỷ lệ, đưa về $224\times224$ và chuẩn hóa theo ImageNet.
+\item \textbf{So khớp.} Encoder dùng chung trọng số tạo embedding cho vật tham chiếu và từng ứng viên. Đầu so khớp trả về xác suất hai ảnh là cùng một vật.
+\item \textbf{Hậu xử lý.} NMS theo điểm so khớp với IoU 0.45 loại các hộp trùng, sau đó giữ hộp có điểm từ 0.5.
+\end{enumerate}
+
+\subsection{Đầu so khớp dùng chung cho hai mô hình}\label{sec:head}
+Gọi $f_\theta$ là encoder, $x_r$ là ảnh tham chiếu và $x_c$ là ảnh ứng viên. Hai embedding được chuẩn hóa về độ dài 1:
+\begin{equation}
+a=\frac{f_\theta(x_r)}{\lVert f_\theta(x_r)\rVert_2},\qquad b=\frac{f_\theta(x_c)}{\lVert f_\theta(x_c)\rVert_2},\qquad a,b\in\mathbb{R}^{d}.
+\end{equation}
+Đặc trưng của cặp ảnh là phép ghép của độ lệch tuyệt đối và tích từng phần tử:
+\begin{equation}
+\phi(a,b)=\big[\,|a-b|\ ;\ a\odot b\,\big]\in\mathbb{R}^{2d}.\label{eq:pair}
+\end{equation}
+Hai thành phần này đối xứng theo $a$ và $b$: đổi vai trò hai ảnh không làm đổi kết quả. $|a-b|$ cho biết chiều đặc trưng nào khác nhau, còn tổng các phần tử của $a\odot b$ chính là độ tương đồng cosine. Vì vậy MLP có thể học cách đánh trọng số từng chiều thay vì chỉ dùng một số cosine duy nhất. Điểm so khớp là
+\begin{equation}
+p=\sigma\big(W_3\,\mathrm{ReLU}(W_2\,\mathrm{Drop}_{0.2}(\mathrm{ReLU}(W_1\phi)))\big),
+\end{equation}
+với $W_1:2d\to512$, $W_2:512\to128$, $W_3:128\to1$ (đã lược bỏ hệ số tự do) và Dropout \cite{dropout} tỷ lệ 0.2.
+
+\subsection{Mô hình 1: ResNet50}
+\subsubsection{Kết nối tắt và khối Bottleneck}
+ResNet \cite{resnet} cho mỗi khối học phần dư thay vì học trực tiếp ánh xạ mong muốn:
+\begin{equation}
+y=\mathcal{F}(x,\{W_i\})+x.
+\end{equation}
+Nhánh cộng tắt cho gradient truyền thẳng qua nhiều tầng, nhờ đó mạng sâu huấn luyện được ổn định. ResNet50 dùng khối \emph{Bottleneck} gồm ba tích chập $1\times1$, $3\times3$, $1\times1$: lớp đầu giảm số kênh, lớp giữa trích đặc trưng, lớp cuối khôi phục số kênh. Bảng~\ref{tab:resnet} tóm tắt các tầng.
+
+\begin{table}[H]\centering\caption{Các tầng của ResNet50 với ảnh vào $224\times224$}\label{tab:resnet}\tabstyle
+\begin{tabular}{|C{2.4cm}|L{6cm}|C{3.2cm}|C{1.8cm}|}\hline
+\hd{Tầng} & \hd{Khối xử lý} & \hd{Kích thước đầu ra} & \hd{Số khối}\\\hline
+conv1 & Conv $7\times7$, bước 2 & $112\times112\times64$ & 1\\\hline
+conv2\_x & Max-pool, Bottleneck 64--64--256 & $56\times56\times256$ & 3\\\hline
+conv3\_x & Bottleneck 128--128--512 & $28\times28\times512$ & 4\\\hline
+conv4\_x & Bottleneck 256--256--1024 & $14\times14\times1024$ & 6\\\hline
+conv5\_x & Bottleneck 512--512--2048 & $7\times7\times2048$ & 3\\\hline
+pool & Global average pooling & $2048$ & 1\\\hline
+\end{tabular}\end{table}
+
+\subsubsection{Áp dụng vào bài toán}
+Lớp phân loại 1000 lớp được bỏ, giữ vector 2048 chiều sau \emph{global average pooling} làm embedding. Encoder có 23\,508\,032 tham số và khởi tạo từ trọng số \code{IMAGENET1K_V2} của torchvision. Với $d=2048$, đầu so khớp nhận vector 4096 chiều và có 2\,163\,457 tham số, nâng tổng số lên \textbf{25\,671\,489} (khoảng 25.7 triệu).
+
+Kích thước batch chỉ là 16 cặp, quá nhỏ để ước lượng lại thống kê Batch Normalization \cite{bn}. Vì vậy các lớp này luôn ở chế độ đánh giá, tức dùng trung bình và phương sai đã có từ ImageNet trong suốt quá trình huấn luyện.
+
+\subsection{Mô hình 2: ViT-B/16}
+\subsubsection{Chia mảnh ảnh và cơ chế tự chú ý}
+Vision Transformer \cite{vit} coi ảnh như một chuỗi mảnh. Ảnh $224\times224$ được chia thành $N=224^2/16^2=196$ mảnh, mỗi mảnh được chiếu tuyến tính thành vector 768 chiều. Thêm token \code{[CLS]} và embedding vị trí, chuỗi 197 token đi qua 12 khối Transformer. Trong mỗi khối, phép tự chú ý \cite{attention} được tính theo
+\begin{equation}
+\mathrm{Attention}(Q,K,V)=\mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V,\qquad d_k=768/12=64,
+\end{equation}
+với 12 đầu chú ý song song. Mỗi khối dùng chuẩn hóa tầng \cite{layernorm} trước phép biến đổi và kết nối tắt:
+\begin{align}
+z'_\ell&=\mathrm{MHSA}(\mathrm{LN}(z_{\ell-1}))+z_{\ell-1},\\
+z_\ell&=\mathrm{MLP}(\mathrm{LN}(z'_\ell))+z'_\ell .
+\end{align}
+
+\subsubsection{Khác biệt với mạng tích chập}
+Tích chập chỉ nhìn vùng lân cận ở mỗi tầng, nên thông tin toàn cục hình thành dần theo độ sâu. Ngược lại, tự chú ý cho phép mọi mảnh trao đổi thông tin ngay từ tầng đầu; Raghu và cộng sự \cite{raghu} quan sát thấy biểu diễn của ViT đồng đều hơn giữa các tầng và có thông tin toàn cục sớm hơn CNN. Với bài toán so khớp, điều này có thể giúp liên hệ các chi tiết xa nhau trên vật như logo, nắp và tay cầm. Đổi lại, ViT ít giả định sẵn về ảnh hơn nên phụ thuộc nhiều vào tiền huấn luyện.
+
+\subsubsection{Áp dụng vào bài toán}
+Lớp phân loại được bỏ, giữ vector 768 chiều của token \code{[CLS]} làm embedding. Encoder có 85\,798\,656 tham số, khởi tạo từ \code{IMAGENET1K_V1}. Đầu so khớp nhận vector 1536 chiều và có 852\,737 tham số, tổng cộng \textbf{86\,651\,393} (khoảng 86.7 triệu), gấp gần 3.4 lần mô hình ResNet50.
+
+\subsection{Tạo cặp huấn luyện}\label{sec:pairs}
+Bộ so khớp học từ các cặp (ảnh tham chiếu, vùng cắt). Để dữ liệu huấn luyện giống lúc suy luận, vùng cắt được lấy từ ứng viên của YOLO chứ không phải từ hộp đáp án.
+\begin{itemize}
+\item \textbf{Cặp dương:} với mỗi ảnh huấn luyện, lấy ứng viên có IoU cao nhất với đáp án (yêu cầu tối thiểu 0.5). Ảnh tham chiếu là một ảnh \emph{khác} của cùng vật. Với xác suất 0.30, thêm một ứng viên khác có IoU từ 0.60 làm cặp dương phụ.
+\item \textbf{Cặp âm:} mỗi cặp dương đi kèm hai cặp âm, một vật \emph{khác nhưng cùng loại} và một vật khác loại.
+\item \textbf{Chọn mẫu âm khó:} từ epoch 2, mô hình hiện tại chấm điểm các vật cùng loại. Với xác suất 0.75, mẫu âm được chọn trong năm vật có điểm cao nhất, tức các vật đang dễ bị nhầm nhất. Ý tưởng này gần với khai thác mẫu khó trực tuyến \cite{ohem}.
+\end{itemize}
+Mỗi epoch có khoảng 254--257 cặp dương và 508--514 cặp âm, tỷ lệ $1:2$.
+
+\subsection{Hàm mất mát, tối ưu và lịch huấn luyện}\label{sec:training}
+\begin{enumerate}
+\item \textbf{Hàm mất mát.} Với nhãn $y_i\in\{0,1\}$ và xác suất $p_i$, dùng entropy chéo nhị phân:
+\begin{equation}
+\mathcal{L}=-\frac1B\sum_{i=1}^{B}\big[y_i\log p_i+(1-y_i)\log(1-p_i)\big].
+\end{equation}
+\item \textbf{Thuật toán tối ưu.} AdamW \cite{adamw} với hệ số suy giảm trọng số $10^{-4}$; chuẩn gradient được cắt ở mức 5.
+\item \textbf{Huấn luyện hai giai đoạn.} Đầu so khớp khởi tạo ngẫu nhiên nên gradient ban đầu có thể làm hỏng đặc trưng tiền huấn luyện. Nhóm đóng băng encoder ở 5 epoch đầu, sau đó mở toàn bộ mạng ở 15 epoch còn lại với tốc độ học của encoder nhỏ hơn nhiều. Cách làm này theo tinh thần \emph{linear probing rồi fine-tuning} \cite{lpft}.
+\item \textbf{Chọn checkpoint.} Sau mỗi epoch, mô hình được chấm trên 84 cặp validation cố định. Checkpoint có F1 cao nhất được giữ; nếu bằng nhau thì chọn BCE thấp hơn. Tập test không tham gia bước này.
+\end{enumerate}
+
+\begin{figure}[H]\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=0.7cm]
+\node[io,text width=3cm,minimum height=1.9cm] (a) {\textbf{Khởi tạo}\\Encoder ImageNet\\Đầu so khớp mới};
+\node[frozen,text width=3.2cm,minimum height=1.9cm,right=of a] (b) {\textbf{Giai đoạn 1}\\Epoch 1--5\\Đóng băng encoder,\\học đầu so khớp};
+\node[train,text width=3.2cm,minimum height=1.9cm,right=of b] (c) {\textbf{Giai đoạn 2}\\Epoch 6--20\\Học toàn mạng, tốc độ\\học encoder nhỏ};
+\node[outb,text width=3.2cm,minimum height=1.9cm,right=of c] (d) {\textbf{Kiểm thử}\\Chọn checkpoint theo F1\\validation, đánh giá\\trên tập test};
+\draw[arr](a)--(b);\draw[arr](b)--(c);\draw[arr](c)--(d);
+\end{tikzpicture}}
+\caption{Quy trình huấn luyện hai giai đoạn dùng chung cho hai mô hình}\label{fig:stages}\end{figure}
+
+\subsection{Tổng hợp đối chiếu cấu hình giữa hai mô hình}
+Bảng~\ref{tab:config} đối chiếu hai mô hình. Do ViT-B/16 dùng batch và tốc độ học khác ResNet50, khác biệt kết quả ở Chương V phản ánh cả encoder lẫn cấu hình huấn luyện, không chỉ riêng kiến trúc.
+
+\begin{table}[H]\centering\caption{Đối chiếu kiến trúc và siêu tham số của hai mô hình}\label{tab:config}\tabstyle
+\begin{tabularx}{\textwidth}{|L{4.6cm}|Y|Y|}\hline
+\hd{Thuộc tính} & \hd{ResNet50} & \hd{ViT-B/16}\\\hline
+Kiểu kiến trúc & CNN, khối Bottleneck & Transformer, 12 khối\\\hline
+Trọng số khởi tạo & ImageNet-1K V2 & ImageNet-1K V1\\\hline
+Số chiều embedding & 2048 & 768\\\hline
+Đầu vào đầu so khớp & 4096 & 1536\\\hline
+Tham số encoder & 23\,508\,032 & 85\,798\,656\\\hline
+Tham số đầu so khớp & 2\,163\,457 & 852\,737\\\hline
+Tổng tham số & 25.7 triệu ($\approx$103 MB) & 86.7 triệu ($\approx$347 MB)\\\hline
+Kích thước batch & 16 cặp & 4 cặp\\\hline
+Tốc độ học đầu so khớp & $1\times10^{-4}$ & $8\times10^{-5}$\\\hline
+Tốc độ học encoder (GĐ 2) & $1\times10^{-5}$ & $1\times10^{-6}$\\\hline
+Batch Normalization & Giữ thống kê ImageNet & Không dùng (LayerNorm)\\\hline
+Checkpoint được chọn & Epoch 16 & Epoch 20\\\hline
+Phần giống nhau & \multicolumn{2}{L{9.2cm}|}{20 epoch (5 + 15), AdamW, weight decay $10^{-4}$, cắt gradient 5, seed 231, cùng ứng viên YOLO, cùng cách chia dữ liệu và tăng cường}\\\hline
+\end{tabularx}\end{table}
+

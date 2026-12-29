@@ -1,0 +1,38 @@
+\chapterpage{ĐÁNH GIÁ, NHẬN XÉT ƯU ĐIỂM VÀ HẠN CHẾ}
+
+\subsection{Nhận xét chung}
+Đồ án đã xây dựng được hệ thống tìm một vật cụ thể từ một ảnh tham chiếu mà không cần huấn luyện lại cho vật mới. Ở điều kiện chụp giống lúc huấn luyện, ViT-B/16 đạt F1 76.33\% và mAP@50:95 76.35\%, cao hơn ResNet50 (66.14\% và 65.01\%). ViT-B/16 cũng xếp hạng ứng viên tốt hơn ở cả bốn điều kiện và trên PerSeg.
+
+Tuy nhiên, chưa thể nói ViT-B/16 tốt hơn trong mọi trường hợp. Khi vật đổi tư thế hoặc có nhiều vật gây nhiễu, điểm của mô hình này giảm mạnh, nên ở ngưỡng cố định 0.5, F1 lại thấp hơn ResNet50. Cả hai mô hình hiện \textbf{chưa đủ tin cậy cho môi trường thực tế nhiều vật lộn xộn}. Nếu ứng dụng cần tránh báo nhầm, ViT-B/16 phù hợp hơn; nếu cần hạn chế bỏ sót, ResNet50 với ngưỡng 0.5 có lợi thế nhưng người dùng phải lọc thêm các hộp sai.
+
+\subsection{Ưu điểm}
+\begin{enumerate}
+\item \textbf{Thêm vật mới không cần huấn luyện lại.} Chỉ cần một ảnh và một mask; thử nghiệm trên PerSeg cho thấy cách làm này dùng được cho vật ngoài PODS.
+\item \textbf{Cần ít dữ liệu.} Bộ so khớp học từ 270 ảnh nhờ tận dụng YOLOv8 và encoder đã tiền huấn luyện.
+\item \textbf{Cấu trúc tách rời.} Có thể thay riêng bộ sinh ứng viên, encoder hoặc đầu so khớp, và xác định được lỗi đến từ khâu nào.
+\item \textbf{So sánh cùng điều kiện dữ liệu.} Hai mô hình dùng chung ứng viên YOLO, cách chia dữ liệu, cấu trúc đầu so khớp và quy trình đánh giá.
+\item \textbf{Đánh giá nhiều góc độ.} Báo cáo gồm cả các điều kiện khó, nhóm đối tượng giữ lại, bộ dữ liệu thứ hai và những trường hợp mô hình thất bại.
+\end{enumerate}
+
+\subsection{Hạn chế và hướng khắc phục}
+\begin{table}[H]\centering\caption{Các hạn chế hiện tại và hướng khắc phục}\label{tab:limits}\tabstyle
+\begin{tabularx}{\textwidth}{|C{0.9cm}|L{4.1cm}|Y|Y|}\hline
+\hd{STT} & \hd{Hạn chế} & \hd{Biểu hiện} & \hd{Hướng khắc phục}\\\hline
+1 & Kém bền khi đổi tư thế, có vật che & Recall của ViT-B/16 từ 72.00\% còn 11.67\% khi đổi tư thế & Thêm phép xoay, biến dạng phối cảnh, che khuất và ghép nền khi huấn luyện; dùng nhiều ảnh tham chiếu\\\hline
+2 & Điểm số không ổn định giữa các điều kiện & Ứng viên đúng đứng đầu ở 81.67\% ảnh nhưng trung vị điểm chỉ 0.008 & Hiệu chỉnh điểm trên tập validation đa dạng hơn; kết hợp thứ hạng với ngưỡng\\\hline
+3 & ResNet50 báo nhầm nhiều & 206 FP trên 300 ảnh & Lấy thêm mẫu âm từ các vùng nền do YOLO sinh, không chỉ từ các vật khác\\\hline
+4 & Phụ thuộc YOLO & Khoảng 32\% ảnh ở điều kiện khó nhất không có ứng viên đúng & Dùng bộ đề xuất vùng không phụ thuộc lớp hoặc SAM\\\hline
+5 & Validation nhỏ, giống tập huấn luyện & 28 cặp dương, không có giày, không có điều kiện khó & Chia lại theo cả loại vật và điều kiện chụp, dùng kiểm định chéo theo đối tượng\\\hline
+6 & Phần lớn đối tượng test đã được học & 90/100 đối tượng & Tăng số đối tượng giữ lại hoặc kiểm định chéo\\\hline
+7 & Mới chạy một seed & Chưa đo được độ dao động & Lặp lại với nhiều seed, báo cáo trung bình và độ lệch chuẩn\\\hline
+8 & Demo chưa đồng bộ & ResNet50 trong demo là phiên bản trước & Nạp checkpoint cuối và dùng chung đầu so khớp\\\hline
+\end{tabularx}\end{table}
+
+\subsection{Hướng phát triển}
+\begin{itemize}
+\item \textbf{Dùng encoder tự giám sát} như DINOv2 \cite{dinov2}, vốn cho đặc trưng mức cá thể tốt mà không cần nhãn lớp.
+\item \textbf{So khớp cục bộ:} so các mảnh của hai ảnh thay vì một vector duy nhất, để chịu được che khuất và đổi tư thế.
+\item \textbf{Sinh thêm dữ liệu cho từng vật} theo hướng của Sundaram và cộng sự \cite{pods}.
+\item \textbf{Kết hợp hai mô hình:} dùng thứ hạng của ViT-B/16 và mức phủ của ResNet50, vì 52 ảnh ở điều kiện cùng phân phối chỉ có một trong hai mô hình tìm đúng.
+\item \textbf{Đo và tối ưu tốc độ} để hướng tới video hoặc thiết bị di động.
+\end{itemize}

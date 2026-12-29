@@ -1,0 +1,40 @@
+\chapterpage{PHÁT BIỂU BÀI TOÁN (INPUT, OUTPUT)}
+
+\subsection{Đầu vào (Input) và đầu ra (Output)}
+Đầu vào và đầu ra của hệ thống được đặc tả trong Bảng~\ref{tab:io} và Hình~\ref{fig:io}.
+
+\begin{table}[H]\centering\caption{Đặc tả đầu vào và đầu ra của bài toán}\label{tab:io}\tabstyle
+\begin{tabularx}{\textwidth}{|C{2.2cm}|L{3.2cm}|Y|}\hline
+\hd{Thành phần} & \hd{Ký hiệu} & \hd{Mô tả}\\\hline
+\multirow{3}{*}{\hd{Input}} & $I_q\in\mathbb{R}^{H\times W\times 3}$ & Ảnh truy vấn (ảnh cảnh) dạng RGB, kích thước tùy ý.\\\cline{2-3}
+ & $I_r\in\mathbb{R}^{H'\times W'\times 3}$ & Một ảnh tham chiếu RGB của vật cần tìm.\\\cline{2-3}
+ & $M_r\in\{0,1\}^{H'\times W'}$ & Mask của vật trong $I_r$, dùng để thay nền bằng màu trắng.\\\hline
+\hd{Output} & $Y=\{(b_k,p_k)\}_{k=1}^{K}$ & Tập $K\ge 0$ hộp bao $b_k=(x_1,y_1,x_2,y_2)$ theo pixel của $I_q$ và điểm $p_k\in[0,1]$. $K=0$ nghĩa là không tìm thấy vật.\\\hline
+\end{tabularx}\end{table}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=0.35cm and 1.1cm]
+\node[io,text width=3.2cm] (r) {\textbf{Ảnh tham chiếu} $I_r$\\và mask $M_r$};
+\node[io,text width=3.2cm,below=of r] (q) {\textbf{Ảnh truy vấn} $I_q$};
+\node[train,text width=3.6cm,minimum height=1.9cm,right=of $(r.east)!0.5!(q.east)$] (m) {\textbf{Hệ thống phát hiện\\cá nhân hóa}\\$F_\theta(I_q,I_r,M_r)$};
+\node[outb,text width=3.6cm,right=of m] (y) {\textbf{Các hộp bao của\\đúng vật đó}\\$\{(b_k,p_k)\}$ hoặc $\varnothing$};
+\draw[arr] (r.east)--(m); \draw[arr] (q.east)--(m); \draw[arr] (m)--(y);
+\end{tikzpicture}
+\caption{Luồng Input -- Output của hệ thống}\label{fig:io}\end{figure}
+
+\subsection{Phát biểu hình thức}
+Gọi $o$ là đối tượng xuất hiện trong ảnh tham chiếu. Cần xây dựng hàm
+\begin{equation}
+F_\theta:\ (I_q,I_r,M_r)\ \longmapsto\ Y=\{(b_k,p_k)\}_{k=1}^{K},
+\end{equation}
+sao cho mỗi hộp $b_k$ bao quanh một lần xuất hiện của \emph{chính đối tượng} $o$, không phải một vật khác cùng loại. Một dự đoán được coi là đúng khi độ chồng lấp với hộp đáp án $g$ thỏa
+\begin{equation}
+\mathrm{IoU}(b_k,g)=\frac{|b_k\cap g|}{|b_k\cup g|}\ \ge\ 0.5 .
+\end{equation}
+
+Khác với phát hiện đối tượng thông thường, ở đây không có tập nhãn cố định và tham số $\theta$ giữ nguyên khi đổi sang vật mới (thiết lập \emph{one-shot}).
+
+Đồ án tách $F_\theta$ thành hai bước. Bộ phát hiện $D$ sinh tập ứng viên $\{b_i\}_{i=1}^{N}=D(I_q)$, rồi hàm so khớp $s_\theta$ chấm điểm từng ứng viên. Đây là bài toán phân loại nhị phân trên cặp ảnh (\emph{cùng một vật} hay \emph{khác vật}):
+\begin{equation}
+p_i=s_\theta\big(\mathrm{crop}(I_q,b_i),\ I_r\odot M_r\big)\in[0,1].
+\end{equation}

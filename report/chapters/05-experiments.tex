@@ -1,0 +1,304 @@
+\chapterpage{KẾT QUẢ THỰC NGHIỆM}
+
+Chương này lần lượt trình bày dữ liệu (Mục 5.1), độ đo (Mục 5.2), phần lập trình (Mục 5.3), kết quả trên PODS (Mục 5.4), thực nghiệm bổ sung (Mục 5.5) và ứng dụng demo (Mục 5.6). Các bảng kết quả trên PODS được tính lại từ tệp dự đoán đã lưu của từng mô hình.
+
+\subsection{Bộ dữ liệu (Dataset)}
+\subsubsection{Giới thiệu và thống kê bộ dữ liệu PODS}
+PODS (\emph{Personal Object Discrimination Suite}) \cite{pods} là bộ dữ liệu dành cho bài toán nhận ra một vật cụ thể. Bộ dữ liệu gồm \textbf{100 đối tượng} thuộc 5 loại, mỗi loại 20 đối tượng: chai/bình nước (\emph{bottles}), cốc (\emph{mugs}), tua vít (\emph{screwdrivers}), giày (\emph{shoes}) và túi vải (\emph{totes}). Mỗi đối tượng có 3 ảnh huấn luyện kèm mask.
+
+Tập kiểm thử có nhãn định vị (\code{test_dense}) gồm \textbf{1200 ảnh}, chia đều cho bốn điều kiện trong Bảng~\ref{tab:conditions}. Mỗi ảnh có đúng một đối tượng mục tiêu; hộp đáp án được suy ra từ mask.
+
+\begin{table}[H]\centering\caption{Bốn điều kiện kiểm thử của PODS}\label{tab:conditions}\tabstyle
+\begin{tabularx}{\textwidth}{|L{4.4cm}|L{3cm}|C{1.6cm}|Y|}\hline
+\hd{Tên trong bộ dữ liệu} & \hd{Gọi tắt} & \hd{Số ảnh} & \hd{Đặc điểm}\\\hline
+\code{in_distribution} & Cùng phân phối & 300 & Bối cảnh và cách đặt vật giống ảnh huấn luyện\\\hline
+\code{pose} & Đổi tư thế & 300 & Vật bị xoay, lật, nằm nghiêng\\\hline
+\code{distractors} & Vật gây nhiễu & 300 & Nhiều vật khác xung quanh, có thể che khuất\\\hline
+\code{pose_and_distractors} & Tư thế + nhiễu & 300 & Kết hợp cả hai khó khăn trên\\\hline
+\end{tabularx}\end{table}
+
+\subsubsection{Phân chia dữ liệu}
+Nhóm chia 100 đối tượng thành 90 đối tượng huấn luyện và 10 đối tượng validation (Bảng~\ref{tab:split}). Việc chia theo \emph{đối tượng} thay vì theo ảnh giúp validation đo khả năng so khớp vật chưa được học.
+
+\begin{table}[H]\centering\caption{Cấu trúc phân chia dữ liệu}\label{tab:split}\tabstyle
+\begin{tabularx}{\textwidth}{|L{2.6cm}|C{2cm}|C{1.6cm}|Y|}\hline
+\hd{Tập} & \hd{Đối tượng} & \hd{Số ảnh} & \hd{Vai trò}\\\hline
+Huấn luyện & 90 & 270 & Tạo cặp huấn luyện; 254 ảnh có ứng viên YOLO khớp đáp án\\\hline
+Validation & 10 & 30 & Tạo 84 cặp cố định (28 dương, 56 âm) từ 28 ảnh có ứng viên khớp; dùng để chọn checkpoint\\\hline
+Kiểm thử & 100 & 1200 & Đánh giá cuối cùng, không dùng khi huấn luyện hay chọn checkpoint\\\hline
+\end{tabularx}\end{table}
+
+\textbf{Lưu ý khi đọc kết quả.} Ảnh kiểm thử hoàn toàn khác ảnh huấn luyện, nhưng 90 trong 100 đối tượng kiểm thử đã xuất hiện ở tập huấn luyện. Vì vậy Mục~\ref{sec:unseen} tách riêng kết quả trên 10 đối tượng giữ lại, và Mục~\ref{sec:perseg} thử thêm trên bộ PerSeg gồm các vật hoàn toàn khác.
+
+\subsubsection{Tiền xử lý và tăng cường dữ liệu}
+\begin{table}[H]\centering\caption{Các bước tiền xử lý và tăng cường dữ liệu}\label{tab:preprocess}\tabstyle
+\begin{tabularx}{\textwidth}{|L{3.2cm}|Y|Y|}\hline
+\hd{Bước xử lý} & \hd{Huấn luyện} & \hd{Validation / kiểm thử}\\\hline
+Ảnh tham chiếu & Cắt theo mask, nền trắng & Giống huấn luyện\\\hline
+Ảnh ứng viên & Cắt RGB theo hộp YOLO, giữ nguyên nền & Giống huấn luyện\\\hline
+Lật ngang & Xác suất 0.5, lật \emph{đồng thời} cả hai ảnh của cặp & Không áp dụng\\\hline
+Dịch vị trí & Tối đa 4\% cạnh dài, phần trống tô trắng & Không áp dụng\\\hline
+Kích thước & Đệm trắng thành hình vuông rồi đưa về $224\times224$ & Giống huấn luyện\\\hline
+Chuẩn hóa & Trung bình và độ lệch chuẩn ImageNet & Giống huấn luyện\\\hline
+\end{tabularx}\end{table}
+
+Hai ảnh trong một cặp phải được lật cùng nhau vì chữ và logo bị đảo chiều nếu chỉ lật một ảnh; khi đó cặp dương sẽ mang tín hiệu sai. Đệm trắng thay cho kéo giãn giúp các vật dài như tua vít giữ đúng tỷ lệ.
+
+\subsection{Độ đo đánh giá và quy trình kiểm thử}
+Một dự đoán là đúng (TP) nếu có IoU từ 0.5 với đáp án, ghép một--một; các dự đoán còn lại là FP; đáp án không được ghép là FN. Trừ mAP, mọi độ đo chỉ tính các hộp có điểm từ 0.5.
+\begin{enumerate}
+\item \textbf{Precision, Recall, F1:}
+\begin{equation}
+P=\frac{TP}{TP+FP},\qquad R=\frac{TP}{TP+FN},\qquad F_1=\frac{2PR}{P+R}.
+\end{equation}
+\item \textbf{mIoU:} tổng IoU của các cặp ghép đúng chia cho số đáp án, đáp án bị bỏ sót tính là 0. Độ đo này phụ thuộc cả Recall lẫn độ khít của hộp.
+\item \textbf{mAP@50:95:} trung bình AP ở 10 mức IoU từ 0.50 đến 0.95, tính bằng \code{pycocotools} theo chuẩn COCO \cite{coco}. Mỗi đối tượng được xem là một lớp. Độ đo này dùng \emph{mọi} ứng viên cùng điểm số, nên đánh giá khả năng xếp hạng chứ không phụ thuộc ngưỡng 0.5.
+\item \textbf{Top-1:} tỷ lệ ảnh mà ứng viên có điểm cao nhất là đúng. Độ đo này bổ sung cho mAP và chỉ có nghĩa khi biết chắc vật có trong ảnh.
+\end{enumerate}
+Quy trình kiểm thử giữ nguyên các thiết lập ở Mục~\ref{sec:pipeline} cho cả 1200 ảnh và cả hai mô hình.
+
+\subsection{Lập trình}
+\subsubsection{Môi trường và thư viện}
+Chương trình viết bằng Python và chạy trên Google Colab có GPU. Bảng~\ref{tab:libs} liệt kê các thư viện chính.
+
+\begin{table}[H]\centering\caption{Các thư viện sử dụng}\label{tab:libs}\tabstyle
+\begin{tabularx}{\textwidth}{|L{4cm}|Y|}\hline
+\hd{Thư viện} & \hd{Vai trò}\\\hline
+PyTorch \cite{pytorch}, torchvision & Encoder tiền huấn luyện, huấn luyện, phép NMS\\\hline
+ultralytics 8.3.200 \cite{yolov8} & Chạy YOLOv8l để sinh ứng viên\\\hline
+pycocotools & Tính mAP@50:95\\\hline
+Pillow, matplotlib & Đọc, cắt ảnh và vẽ kết quả\\\hline
+Gradio \cite{gradio} & Giao diện demo\\\hline
+\end{tabularx}\end{table}
+
+\subsubsection{Cấu trúc mã nguồn}
+Mỗi mô hình có một notebook độc lập. Hai notebook có cùng cấu trúc, chỉ khác phần encoder và siêu tham số:
+\begin{itemize}
+\item \code{Train_PODS_YOLOProposals_ResNet50_Rank_V2.ipynb}
+\item \code{Train_PODS_YOLOProposals_ViTB16_Binary.ipynb}
+\end{itemize}
+
+\begin{table}[H]\centering\caption{Các phần trong mỗi notebook}\label{tab:code}\tabstyle
+\begin{tabularx}{\textwidth}{|C{1cm}|L{4.6cm}|Y|}\hline
+\hd{STT} & \hd{Phần} & \hd{Hàm / lớp chính}\\\hline
+1 & Sinh ứng viên YOLO và chia tập & \code{proposals}, \code{clip_box}, \code{iou}\\\hline
+2 & Tạo cặp huấn luyện, validation & \code{sample_training_pairs}, \code{build_validation_pairs}\\\hline
+3 & Tiền xử lý và mô hình & \code{augment_pair}, \code{tensorize}, \code{PairDataset}, \code{Matcher}\\\hline
+4 & Huấn luyện, chọn checkpoint & \code{mine_negative_scores}, \code{validate_matcher}, \code{save_model}\\\hline
+5 & Suy luận trên ảnh cảnh & \code{detect_personalized}\\\hline
+6 & Đánh giá PODS, PerSeg, ảnh ghép & \code{evaluate_detections}, \code{infer_perseg}, \code{operating_point}, \code{add_target_copy}\\\hline
+\end{tabularx}\end{table}
+
+Dữ liệu, notebook, checkpoint và tệp kết quả được lưu trong thư mục Google Drive của nhóm\footnote{\url{https://drive.google.com/drive/folders/1OJYZQb3NxeklGBR51BdpJhzoZHJi0Qlv}}. Kho GitHub của đồ án: \url{https://github.com/vanductan-NLT/CS231}.
+
+\subsubsection{Cài đặt mô hình so khớp}
+Đoạn mã~\ref{lst:matcher} là phần lõi của mô hình trong nhánh ViT-B/16. Nhánh ResNet50 thay \code{vit_b_16} bằng \code{resnet50} và bỏ lớp \code{fc}. Phương thức \code{classify} cài đặt đúng công thức~(\ref{eq:pair}).
+
+\begin{lstlisting}[caption={Lớp Matcher trong nhánh ViT-B/16},label=lst:matcher]
+class Matcher(nn.Module):
+    def __init__(self, pretrained=True):
+        super().__init__()
+        self.encoder = vit_b_16(weights=weights if pretrained else None)
+        embedding_dim = self.encoder.hidden_dim
+        self.encoder.heads = nn.Identity()
+        self.head = nn.Sequential(
+            nn.Linear(2 * embedding_dim, 512), nn.ReLU(), nn.Dropout(.2),
+            nn.Linear(512, 128), nn.ReLU(), nn.Linear(128, 1))
+
+    def encode(self, images):
+        return nn.functional.normalize(self.encoder(images).float(), dim=1, eps=1e-6)
+
+    def classify(self, a, b):
+        return self.head(torch.cat(((a - b).abs(), a * b), dim=1)).flatten()
+
+    def forward(self, ref, crop):
+        a, b = self.encode(torch.cat((ref, crop))).chunk(2)
+        return self.classify(a, b)
+\end{lstlisting}
+
+\subsubsection{Suy luận}
+Đoạn mã~\ref{lst:infer} rút gọn hàm suy luận. Embedding của vật tham chiếu chỉ tính một lần rồi dùng lại cho mọi ứng viên trong ảnh.
+
+\begin{lstlisting}[caption={Hàm suy luận trên một ảnh cảnh (rút gọn)},label=lst:infer]
+def detect_personalized(model, scene, ref):
+    boxes = [clip_box(b, *scene.size) for b in proposals(scene)]   # frozen YOLOv8l
+    ref_feature = model.encode(tensorize(ref)[None].to(DEVICE))
+    output = []
+    for start in range(0, len(boxes), BATCH):
+        group = boxes[start:start + BATCH]
+        crops = torch.stack([tensorize(scene.crop(b)) for b in group]).to(DEVICE)
+        features = model.encode(crops)
+        logits = model.classify(ref_feature.expand(len(group), -1), features)
+        scores = logits.sigmoid().tolist()
+        output.extend(dict(bbox=b, score=s) for b, s in zip(group, scores))
+    # NMS on matching scores; the 0.5 score cutoff is applied afterwards
+    keep = nms(torch.tensor([o["bbox"] for o in output], dtype=torch.float32),
+               torch.tensor([o["score"] for o in output]), 0.45)
+    return [output[i] for i in keep.tolist()]
+\end{lstlisting}
+
+\subsection{Kết quả trên PODS}
+\subsubsection{Quá trình huấn luyện}
+Bảng~\ref{tab:epochs} và Hình~\ref{fig:history} cho thấy vai trò của hai giai đoạn. Khi encoder bị đóng băng, ResNet50 chưa nhận ra cặp dương nào ở ngưỡng 0.5 (F1 bằng 0), còn ViT-B/16 đã đạt F1 78.26\% ở epoch 5. Sau khi mở toàn mạng, cả hai tăng nhanh; ResNet50 đạt F1 94.34\% ở epoch 10.
+
+\begin{table}[H]\centering\caption{Nhật ký huấn luyện ở một số epoch (F1 tính trên 84 cặp validation)}\label{tab:epochs}\tabstyle
+\begin{tabular}{|C{1.7cm}|C{1.2cm}|C{1.8cm}|C{1.5cm}|C{1.5cm}|C{1.8cm}|C{1.5cm}|C{1.5cm}|}\hline
+\multirow{2}{*}{\hd{Giai đoạn}} & \multirow{2}{*}{\hd{Epoch}} & \multicolumn{3}{c|}{\hd{ResNet50}} & \multicolumn{3}{c|}{\hd{ViT-B/16}}\\\cline{3-8}
+ & & Train BCE & Val BCE & Val F1 & Train BCE & Val BCE & Val F1\\\hline
+\multirow{2}{*}{1} & 1 & 0.6722 & 0.6436 & 0.00 & 0.6122 & 0.5441 & 0.00\\\cline{2-8}
+ & 5 & 0.5069 & 0.4728 & 0.00 & 0.4327 & 0.3728 & 78.26\\\hline
+\multirow{6}{*}{2} & 6 & 0.4613 & 0.4089 & 19.35 & 0.4214 & 0.3366 & 78.26\\\cline{2-8}
+ & 8 & 0.3311 & 0.2970 & 83.33 & 0.3430 & 0.3394 & 66.67\\\cline{2-8}
+ & 10 & 0.2001 & 0.1773 & 94.34 & 0.2535 & 0.2268 & 88.00\\\cline{2-8}
+ & 12 & 0.1075 & 0.0957 & 98.18 & 0.1837 & 0.1581 & 90.20\\\cline{2-8}
+ & 16 & 0.0265 & \textbf{0.0438} & \textbf{98.18} & 0.0821 & 0.1274 & 90.20\\\cline{2-8}
+ & 20 & 0.0069 & 0.0790 & 94.34 & 0.0323 & \textbf{0.0946} & \textbf{92.31}\\\hline
+\end{tabular}\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{history.pdf}
+\caption{BCE và F1 theo epoch. Đường đứt là ranh giới hai giai đoạn, dấu sao là checkpoint được chọn}\label{fig:history}\end{figure}
+
+ResNet50 đạt cùng F1 98.18\% ở epoch 12 và 16; epoch 16 được chọn do BCE thấp hơn. Sau đó BCE huấn luyện tiếp tục giảm còn BCE validation tăng từ 0.0438 lên 0.0790, dấu hiệu bắt đầu quá khớp. Với ViT-B/16, epoch 20 tốt nhất nên có thể mô hình chưa hội tụ hẳn. Cần lưu ý validation chỉ có 28 cặp dương: một cặp sai đã làm Recall đổi khoảng 3.6 điểm phần trăm.
+
+\subsubsection{Kết quả ở điều kiện cùng phân phối}
+\begin{table}[H]\centering\caption{Kết quả trên 300 ảnh \texttt{in\_distribution} (\%), ngưỡng điểm 0.5}\label{tab:main}\tabstyle
+\begin{tabular}{|L{1.8cm}|C{1cm}|C{1cm}|C{1cm}|C{1.7cm}|C{1.3cm}|C{1.3cm}|C{2.2cm}|C{1.3cm}|}\hline
+\hd{Mô hình} & \hd{TP} & \hd{FP} & \hd{FN} & \hd{Precision} & \hd{Recall} & \hd{F1} & \hd{mAP@50:95} & \hd{mIoU}\\\hline
+ResNet50 & 250 & 206 & 50 & 54.82 & \textbf{83.33} & 66.14 & 65.01 & \textbf{75.12}\\\hline
+ViT-B/16 & 216 & 50 & 84 & \textbf{81.20} & 72.00 & \textbf{76.33} & \textbf{76.35} & 65.82\\\hline
+\end{tabular}\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=0.86\textwidth]{main_metrics.pdf}
+\caption{So sánh hai mô hình ở điều kiện cùng phân phối}\label{fig:main}\end{figure}
+
+Từ Bảng~\ref{tab:main} rút ra ba nhận xét:
+\begin{itemize}
+\item \textbf{ViT-B/16 chính xác hơn khi đã trả lời.} Số hộp báo nhầm chỉ bằng khoảng một phần tư ResNet50 (50 so với 206), nhờ đó F1 cao hơn 10.19 điểm và mAP cao hơn 11.34 điểm.
+\item \textbf{ResNet50 bỏ sót ít hơn.} Mô hình này tìm được thêm 34 vật, nên Recall và mIoU cao hơn. mIoU cao hơn ở đây chủ yếu do Recall: tính riêng trên các vật tìm được, IoU trung bình của hai mô hình xấp xỉ nhau (90.1\% và 91.4\%) vì cả hai dùng chung hộp của YOLO.
+\item \textbf{Hai mô hình bổ sung cho nhau một phần.} Cả hai cùng tìm đúng 207 ảnh; riêng ResNet50 đúng thêm 43 ảnh, riêng ViT-B/16 đúng thêm 9 ảnh và 41 ảnh cả hai cùng sót.
+\end{itemize}
+
+Bộ sinh ứng viên cũng đặt ra giới hạn trên. Sau NMS cuối, ứng viên đúng chỉ còn trong 279 ảnh (ResNet50) và 283 ảnh (ViT-B/16) trên 300. Nghĩa là 21 trong 50 ảnh bị sót của ResNet50 và 17 trong 84 ảnh bị sót của ViT-B/16 không thể sửa chỉ bằng cách chỉnh ngưỡng điểm.
+
+\subsubsection{Kết quả theo bốn điều kiện chụp}\label{sec:shift}
+\begin{table}[H]\centering\caption{Kết quả theo điều kiện kiểm thử (\%), mỗi điều kiện 300 ảnh}\label{tab:shift}\tabstyle
+\begin{tabular}{|L{2.7cm}|L{1.8cm}|C{1.7cm}|C{1.3cm}|C{1.3cm}|C{2.2cm}|C{1.2cm}|C{1.2cm}|}\hline
+\hd{Điều kiện} & \hd{Mô hình} & \hd{Precision} & \hd{Recall} & \hd{F1} & \hd{mAP@50:95} & \hd{mIoU} & \hd{Top-1}\\\hline
+\multirow{2}{*}{Cùng phân phối} & ResNet50 & 54.82 & \textbf{83.33} & 66.14 & 65.01 & \textbf{75.12} & 75.67\\\cline{2-8}
+ & ViT-B/16 & \textbf{81.20} & 72.00 & \textbf{76.33} & \textbf{76.35} & 65.82 & \textbf{91.00}\\\hline
+\multirow{2}{*}{Đổi tư thế} & ResNet50 & 57.58 & \textbf{31.67} & \textbf{40.86} & 53.11 & \textbf{26.79} & 63.67\\\cline{2-8}
+ & ViT-B/16 & \textbf{76.09} & 11.67 & 20.23 & \textbf{64.28} & 10.06 & \textbf{81.67}\\\hline
+\multirow{2}{*}{Vật gây nhiễu} & ResNet50 & 49.74 & \textbf{31.33} & \textbf{38.45} & 44.33 & \textbf{27.82} & 53.67\\\cline{2-8}
+ & ViT-B/16 & \textbf{91.94} & 19.00 & 31.49 & \textbf{58.65} & 16.51 & \textbf{74.67}\\\hline
+\multirow{2}{*}{Tư thế + nhiễu} & ResNet50 & 34.17 & \textbf{13.67} & \textbf{19.52} & 25.16 & \textbf{11.53} & 31.67\\\cline{2-8}
+ & ViT-B/16 & \textbf{50.00} & 1.67 & 3.23 & \textbf{33.36} & 1.30 & \textbf{47.67}\\\hline
+\multirow{2}{*}{\textbf{Cả 1200 ảnh}} & ResNet50 & 51.61 & \textbf{40.00} & \textbf{45.07} & 39.49 & \textbf{35.31} & 56.17\\\cline{2-8}
+ & ViT-B/16 & \textbf{81.51} & 26.08 & 39.52 & \textbf{51.66} & 23.42 & \textbf{73.75}\\\hline
+\end{tabular}\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{conditions.pdf}
+\caption{Recall, F1 và mAP@50:95 (\%) theo bốn điều kiện kiểm thử}\label{fig:conditions}\end{figure}
+
+Hiệu năng giảm mạnh khi điều kiện chụp khác lúc huấn luyện. Khi kết hợp đổi tư thế và vật gây nhiễu, Recall của ViT-B/16 chỉ còn 1.67\%, tức tìm được 5 trên 300 vật. Tuy vậy, hai nhóm độ đo cho kết luận trái ngược: ở ngưỡng 0.5, ResNet50 có F1 cao hơn trong cả ba điều kiện khó, nhưng ViT-B/16 luôn có mAP và Top-1 cao hơn.
+
+Hình~\ref{fig:scoreshift} giải thích mâu thuẫn này. Xét các ảnh có ứng viên đúng, trung vị điểm mà ViT-B/16 gán cho ứng viên đó giảm từ 0.943 (cùng phân phối) xuống 0.008 (đổi tư thế) và 0.031 (vật gây nhiễu). Trong khi đó, ứng viên đúng vẫn đứng đầu ở 81.67\% và 74.67\% số ảnh. Nói cách khác, \textbf{ViT-B/16 thường vẫn xếp đúng vật lên đầu nhưng cho điểm tuyệt đối quá thấp}, nên ngưỡng 0.5 loại bỏ gần hết. Điểm của ResNet50 cũng giảm nhưng ít hơn (0.942 xuống 0.322 và 0.301). Hiện tượng điểm số không còn phản ánh đúng độ tin cậy liên quan đến vấn đề hiệu chỉnh xác suất của mạng sâu \cite{calibration}.
+
+\begin{figure}[H]\centering\includegraphics[width=0.95\textwidth]{score_shift.pdf}
+\caption{Phân bố điểm cao nhất của ứng viên đúng trong mỗi ảnh (chỉ xét ảnh có ứng viên đúng). Đường đứt là ngưỡng 0.5}\label{fig:scoreshift}\end{figure}
+
+Bộ sinh ứng viên là nguyên nhân thứ hai. Ở điều kiện khó nhất, 97 ảnh (ResNet50) và 96 ảnh (ViT-B/16) trên 300 không còn ứng viên nào đạt IoU 0.5 với đáp án.
+
+\subsubsection{Đối tượng đã học và đối tượng giữ lại}\label{sec:unseen}
+\begin{table}[H]\centering\caption{Kết quả \texttt{in\_distribution} theo nhóm đối tượng (\%)}\label{tab:unseen}\tabstyle
+\begin{tabular}{|L{5cm}|L{2cm}|C{1.7cm}|C{1.5cm}|C{1.5cm}|C{2.2cm}|}\hline
+\hd{Nhóm đối tượng} & \hd{Mô hình} & \hd{Precision} & \hd{Recall} & \hd{F1} & \hd{mAP@50:95}\\\hline
+\multirow{2}{*}{90 đối tượng đã học (270 ảnh)} & ResNet50 & 53.88 & 84.81 & 65.90 & 64.45\\\cline{2-6}
+ & ViT-B/16 & 80.74 & 72.96 & 76.65 & 76.25\\\hline
+\multirow{2}{*}{10 đối tượng giữ lại (30 ảnh)} & ResNet50 & 67.74 & 70.00 & 68.85 & 70.02\\\cline{2-6}
+ & ViT-B/16 & 86.36 & 63.33 & 73.08 & 77.27\\\hline
+\end{tabular}\end{table}
+
+F1 và mAP của hai nhóm gần nhau, cho thấy bộ so khớp không chỉ ghi nhớ các vật đã học. Recall trên nhóm giữ lại thấp hơn 9.6--14.8 điểm. Nhóm này chỉ có 30 ảnh, không có giày và đã được dùng để chọn checkpoint, vì vậy kết quả mang tính tham khảo.
+
+\subsubsection{Phân tích theo loại vật}
+\begin{table}[H]\centering\caption{Kết quả \texttt{in\_distribution} theo loại vật (\%), mỗi loại 60 ảnh}\label{tab:category}\tabstyle
+\begin{tabular}{|L{2.8cm}|C{1.25cm}|C{1.25cm}|C{1.25cm}|C{1.25cm}|C{1.25cm}|C{1.25cm}|C{1.25cm}|C{1.25cm}|}\hline
+\multirow{2}{*}{\hd{Loại vật}} & \multicolumn{4}{c|}{\hd{ResNet50}} & \multicolumn{4}{c|}{\hd{ViT-B/16}}\\\cline{2-9}
+ & P & R & F1 & mAP & P & R & F1 & mAP\\\hline
+Chai / bình nước & 53.19 & 83.33 & 64.94 & 65.81 & 90.91 & 66.67 & 76.92 & 85.76\\\hline
+Cốc & 57.33 & 71.67 & 63.70 & 77.30 & 90.32 & 46.67 & 61.54 & 81.63\\\hline
+Tua vít & 55.10 & 90.00 & 68.35 & 66.85 & 67.09 & 88.33 & 76.26 & 75.10\\\hline
+Giày & 47.62 & 83.33 & 60.61 & 47.01 & 90.00 & 75.00 & 81.82 & 75.68\\\hline
+Túi vải & 63.10 & 88.33 & 73.61 & 68.08 & 80.65 & 83.33 & 81.97 & 63.61\\\hline
+\end{tabular}\end{table}
+
+ViT-B/16 có lợi thế rõ nhất ở nhóm giày (mAP cao hơn 28.67 điểm). Nhóm cốc là điểm yếu: Recall chỉ 46.67\% dù mAP đạt 81.63\%, tức mô hình xếp hạng tốt nhưng cho điểm thấp. Túi vải là loại duy nhất ResNet50 có mAP cao hơn. Tua vít có Precision thấp nhất của ViT-B/16.
+
+\subsubsection{Ảnh hưởng của ngưỡng điểm}
+\begin{table}[H]\centering\caption{Kết quả \texttt{in\_distribution} khi đổi ngưỡng điểm (\%)}\label{tab:thr}\tabstyle
+\begin{tabular}{|C{1.8cm}|C{1.7cm}|C{1.7cm}|C{1.7cm}|C{1.7cm}|C{1.7cm}|C{1.7cm}|}\hline
+\multirow{2}{*}{\hd{Ngưỡng}} & \multicolumn{3}{c|}{\hd{ResNet50}} & \multicolumn{3}{c|}{\hd{ViT-B/16}}\\\cline{2-7}
+ & P & R & F1 & P & R & F1\\\hline
+0.1 & 38.37 & 89.67 & 53.75 & 71.26 & 81.00 & 75.82\\\hline
+0.3 & 49.24 & 86.33 & 62.71 & 76.59 & 76.33 & 76.46\\\hline
+0.4 & 52.25 & 85.00 & 64.72 & 80.36 & 73.67 & \textbf{76.87}\\\hline
+\textbf{0.5} & 54.82 & 83.33 & 66.14 & 81.20 & 72.00 & 76.33\\\hline
+0.7 & 62.47 & 76.00 & \textbf{68.57} & 82.16 & 66.00 & 73.20\\\hline
+0.9 & 69.88 & 58.00 & 63.39 & 84.74 & 53.67 & 65.71\\\hline
+\end{tabular}\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{threshold.pdf}
+\caption{Precision, Recall và F1 theo ngưỡng điểm. Đường đứt là ngưỡng 0.5 dùng trong báo cáo}\label{fig:thr}\end{figure}
+
+Đây là phân tích sau khi đã có kết quả test, \emph{không} dùng để chọn lại ngưỡng. F1 của ViT-B/16 gần như không đổi trong khoảng 0.1--0.5 (75.82--76.87\%), nên hạ ngưỡng có thể tăng Recall mà không mất nhiều F1. ResNet50 ngược lại có lợi khi tăng ngưỡng lên khoảng 0.6--0.7 vì giảm được hộp báo nhầm.
+
+\subsubsection{Ví dụ dự đoán}
+Hình~\ref{fig:qual} và Hình~\ref{fig:qualshift} vẽ lại dự đoán đã lưu ở ngưỡng 0.5. Hộp xanh là đáp án, hộp đỏ là dự đoán kèm điểm.
+
+\begin{figure}[H]\centering\includegraphics[width=0.9\textwidth]{qual_in_distribution.jpg}
+\caption{Ví dụ ở điều kiện cùng phân phối: cả hai đúng (trên), ResNet50 báo nhầm thêm một hộp (giữa), ViT-B/16 bỏ sót (dưới)}\label{fig:qual}\end{figure}
+
+\begin{itemize}
+\item \textbf{Bình trắng (trên):} vật thuộc nhóm 10 đối tượng giữ lại. Hai mô hình đều đúng, điểm 0.90 và gần 1.
+\item \textbf{Cốc in hình sách (giữa):} ResNet50 tìm đúng cốc nhưng cho cả vùng màn hình 0.90 điểm. Đây là kiểu báo nhầm làm Precision thấp.
+\item \textbf{Cốc họa tiết lá (dưới):} ViT-B/16 chỉ cho ứng viên đúng 0.24 điểm, dưới ngưỡng nên không trả về hộp nào. ResNet50 cho 0.60 và giữ được.
+\end{itemize}
+
+\begin{figure}[H]\centering\includegraphics[width=0.9\textwidth]{qual_shift.jpg}
+\caption{Ví dụ cả hai mô hình bỏ sót: giày bị vớ che một phần (trên) và cốc nằm nghiêng (dưới)}\label{fig:qualshift}\end{figure}
+
+Ở Hình~\ref{fig:qualshift}, YOLO vẫn sinh được hộp đúng nhưng bộ so khớp cho điểm rất thấp. Với chiếc giày, ResNet50 cho 0.018 và ViT-B/16 cho 0.001; với chiếc cốc, hai điểm này là 0.136 và 0.001. Lỗi nằm ở khâu so khớp chứ không ở khâu sinh ứng viên.
+
+\subsection{Thực nghiệm bổ sung}
+\subsubsection{Chuyển sang bộ dữ liệu PerSeg}\label{sec:perseg}
+PerSeg \cite{persam} gồm 40 đối tượng khác hoàn toàn với PODS. Checkpoint được giữ nguyên, không huấn luyện thêm. Nhóm chia ngẫu nhiên 20 đối tượng để dò cấu hình suy luận (NMS của YOLO, ngưỡng điểm, số hộp giữ lại) và 20 đối tượng còn lại để đánh giá. Mỗi đối tượng dùng ảnh đầu tiên làm tham chiếu, tổng cộng 88 ảnh truy vấn đánh giá.
+
+\begin{table}[H]\centering\caption{Kết quả trên 88 ảnh của 20 đối tượng PerSeg giữ riêng (\%)}\label{tab:perseg}\tabstyle
+\begin{tabular}{|L{1.8cm}|C{3.7cm}|C{1.7cm}|C{1.3cm}|C{1.3cm}|C{2.2cm}|C{1.3cm}|}\hline
+\hd{Mô hình} & \hd{Cấu hình chọn trên tập dò} & \hd{Precision} & \hd{Recall} & \hd{F1} & \hd{mAP@50:95} & \hd{mIoU}\\\hline
+ResNet50 & NMS 0.45, ngưỡng 0.10, 1 hộp & 65.91 & 65.91 & 65.91 & 52.51 & 57.61\\\hline
+ViT-B/16 & NMS 0.70, ngưỡng 0.10, 1 hộp & \textbf{90.24} & \textbf{84.09} & \textbf{87.06} & \textbf{68.14} & \textbf{72.70}\\\hline
+\end{tabular}\end{table}
+
+ViT-B/16 vượt ResNet50 ở mọi độ đo. Ngưỡng tốt nhất trên tập dò là 0.10 cho cả hai, phù hợp với nhận định ở Mục~\ref{sec:shift}: khi dữ liệu khác lúc huấn luyện, điểm số giảm nhưng thứ hạng vẫn dùng được. Kết quả này không so trực tiếp với PODS vì cấu hình ở đây đã được dò riêng và chỉ giữ một hộp mỗi ảnh.
+
+\subsubsection{Ảnh có nhiều mục tiêu và ảnh không có mục tiêu}
+Mỗi ảnh PODS có đúng một mục tiêu, nên nhóm tạo thêm 30 ảnh thử từ điều kiện cùng phân phối: 10 ảnh được dán thêm một bản sao của vật (hai mục tiêu), 10 ảnh chứa vật khác nhưng cùng loại và 10 ảnh chứa vật khác loại.
+
+\begin{table}[H]\centering\caption{Kết quả trên ảnh thử tạo thêm, ngưỡng 0.5}\label{tab:synthetic}\tabstyle
+\begin{tabularx}{\textwidth}{|Y|C{1.6cm}|C{4cm}|C{4cm}|}\hline
+\hd{Trường hợp} & \hd{Số ảnh} & \hd{ResNet50} & \hd{ViT-B/16}\\\hline
+Hai mục tiêu (20 đáp án) & 10 & TP 17, FP 7, FN 3; F1 77.27\% & TP 15, FP 1, FN 5; F1 83.33\%\\\hline
+Vật khác, cùng loại & 10 & 3 hộp báo nhầm & 0 hộp báo nhầm\\\hline
+Vật khác loại & 10 & 0 hộp báo nhầm & 0 hộp báo nhầm\\\hline
+\end{tabularx}\end{table}
+
+Hệ thống trả về được nhiều hộp khi vật xuất hiện nhiều lần và biết trả lời ``không có''. Số ảnh rất ít và bản sao được dán bằng máy, nên thí nghiệm này chỉ minh họa hành vi, không thay cho đánh giá trên ảnh thật.
+
+\subsection{Ứng dụng demo}
+Ứng dụng demo viết bằng Gradio \cite{gradio}, chạy trên Colab (Hình~\ref{fig:demo}). Người dùng tải lên ảnh tham chiếu và ảnh cảnh, chọn mô hình, chỉnh ngưỡng rồi bấm \emph{Chạy}. Ứng dụng có tùy chọn dùng SAM \cite{sam} để tách nền ảnh tham chiếu. Kết quả gồm ảnh đã vẽ hộp, điểm số và tọa độ.
+
+Trong Hình~\ref{fig:demo}, ViT-B/16 trả về đúng một hộp (điểm 0.950), còn nhánh ResNet50 trả về thêm hai vùng sai là màn hình và bàn phím. Nhánh ResNet50 của demo dùng một \textbf{phiên bản trước đó}, tính điểm bằng độ tương đồng cosine với ngưỡng riêng, không phải checkpoint ở Mục 5.4. Do đó hình này chỉ minh họa giao diện, không dùng để so sánh định lượng hai mô hình.
+
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{demo_gradio.jpg}
+\caption{Giao diện demo: ảnh tham chiếu, ảnh sau tách nền, ảnh cảnh và kết quả của hai mô hình}\label{fig:demo}\end{figure}

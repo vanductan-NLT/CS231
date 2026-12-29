@@ -1,0 +1,40 @@
+\chapterpage{LÝ DO VÀ TẦM QUAN TRỌNG CỦA BÀI TOÁN}
+
+\subsection{Lý do chọn đề tài và ý nghĩa thực tiễn}
+Các bộ phát hiện đối tượng thông dụng như YOLO \cite{yolo} trả lời câu hỏi ``trong ảnh có những \emph{loại} vật nào''. Trong nhiều tình huống, người dùng cần câu trả lời hẹp hơn: ``\emph{cái cốc của tôi} nằm ở đâu''. Một bộ phát hiện huấn luyện trên COCO \cite{coco} có lớp \emph{cup}, nhưng mọi chiếc cốc đều nhận cùng một nhãn. Muốn có nhãn riêng cho từng món đồ theo cách làm thông thường thì phải thu thập, gán nhãn và huấn luyện lại mỗi khi có thêm một vật.
+
+\textbf{Phát hiện đối tượng cá nhân hóa} (\emph{Personalized Object Detection}) giải quyết đúng nhu cầu này: người dùng đưa một ảnh tham chiếu của vật, hệ thống tìm vị trí của chính vật đó trong ảnh khác. Một số ứng dụng tiêu biểu:
+\begin{itemize}
+\item \textbf{Tìm đồ thất lạc:} tìm chìa khóa, túi xách, bình nước trong ảnh chụp căn phòng.
+\item \textbf{Hỗ trợ người khiếm thị:} xác định đúng món đồ của người dùng giữa nhiều món cùng loại.
+\item \textbf{Robot gia dụng:} hiểu yêu cầu ``lấy cái cốc này'' thay vì ``lấy một cái cốc''.
+\item \textbf{Quản lý ảnh và kho hàng:} lọc các ảnh có chứa một món hàng cụ thể khi chỉ có một ảnh mẫu.
+\end{itemize}
+
+\subsection{Ý nghĩa khoa học và thách thức của bài toán}
+Về mặt khoa học, bài toán nằm giữa ba hướng: phát hiện đối tượng, học từ rất ít mẫu (\emph{one-shot learning}) và nhận dạng ở mức cá thể (\emph{instance-level recognition}). Các khó khăn chính gồm:
+\begin{enumerate}
+\item \textbf{Chỉ có một ảnh tham chiếu.} Mô hình không được huấn luyện lại cho từng vật, nên biểu diễn học được phải dùng được cho vật chưa gặp.
+\item \textbf{Khác biệt nhỏ giữa các vật cùng loại.} Hai chiếc cốc trắng có thể chỉ khác nhau ở họa tiết in. Đặc trưng mức lớp (``đây là cốc'') là chưa đủ.
+\item \textbf{Cùng một vật nhưng hình ảnh rất khác.} Góc nhìn, tư thế, ánh sáng và che khuất có thể làm mất phần họa tiết dùng để nhận dạng (Hình~\ref{fig:refex}).
+\item \textbf{Nền nhiều vật gây nhiễu.} Vật giống mục tiêu dễ bị nhận nhầm.
+\item \textbf{Ngưỡng quyết định.} Hệ thống phải biết trả lời ``không có'', nên điểm số cần có ý nghĩa tuyệt đối chứ không chỉ đúng thứ tự.
+\end{enumerate}
+
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{reference_example.jpg}
+\caption{Một đối tượng trong bộ dữ liệu PODS: ảnh tham chiếu, mask, vật sau khi tách nền và ảnh truy vấn với tư thế khác}\label{fig:refex}\end{figure}
+
+\subsection{Mục tiêu và phạm vi của đồ án}\label{sec:goals}
+Đồ án hướng tới năm mục tiêu:
+\begin{enumerate}
+\item Phát biểu rõ bài toán và chọn một hướng tiếp cận phù hợp với tài nguyên tính toán trên Google Colab.
+\item Huấn luyện hai bộ so khớp có cùng cấu trúc, chỉ khác encoder: \textbf{ResNet50} \cite{resnet} đại diện cho mạng tích chập và \textbf{ViT-B/16} \cite{vit} đại diện cho Transformer.
+\item Đánh giá hai mô hình trên PODS \cite{pods} ở cả bốn điều kiện chụp, từ dễ đến khó.
+\item Kiểm tra khả năng dùng cho vật thể ngoài PODS bằng bộ PerSeg \cite{persam}.
+\item Xây dựng ứng dụng demo cho phép thử trên ảnh tùy ý.
+\end{enumerate}
+
+\textbf{Phạm vi:} mỗi lượt truy vấn dùng một ảnh tham chiếu đã tách nền và một ảnh tĩnh. Đồ án không huấn luyện lại bộ phát hiện YOLO, không xử lý video và không tối ưu tốc độ.
+
+\subsection{Bố cục báo cáo}
+Chương III phát biểu bài toán. Chương IV trình bày phương pháp và hai mô hình. Chương V mô tả dữ liệu, độ đo, phần lập trình và kết quả thực nghiệm. Chương VI đánh giá ưu điểm, hạn chế và hướng phát triển. Cuối báo cáo là phần khai báo sử dụng công cụ AI và tài liệu tham khảo.
